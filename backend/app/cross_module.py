@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.services import sample_stock
 from app.store import store
 
 
@@ -31,6 +32,7 @@ def cross_module_chain(project_id: str = "") -> dict[str, Any]:
     quality = store.rows("quality_check")
     equipment = store.rows("equipment_calib")
     archives = store.rows("data_archive")
+    handovers = store.aux_rows("split_handover")
 
     if project_id:
         projects = [p for p in projects if p.get("项目编号") == project_id]
@@ -62,6 +64,23 @@ def cross_module_chain(project_id: str = "") -> dict[str, Any]:
                    for s in soil_samples if s.get("取样钻孔")
                    in [b.get("钻孔编号") for b in bh_list])
         ]
+        chain["split_handovers"] = [
+            h for h in handovers
+            if any(s.get("样品编号") == h.get("样品编号")
+                   for s in soil_samples if s.get("取样钻孔")
+                   in [b.get("钻孔编号") for b in bh_list])
+        ]
+        chain["sample_usage"] = [
+            u for u in store.aux_rows("sample_usage")
+            if any(s.get("样品编号") == u.get("样品编号")
+                   for s in soil_samples if s.get("取样钻孔")
+                   in [b.get("钻孔编号") for b in bh_list])
+        ]
+        chain["soil_sample_stock"] = {
+            s.get("样品编号"): sample_stock.sample_stock(s.get("样品编号"))
+            for s in soil_samples
+            if s.get("取样钻孔") in [b.get("钻孔编号") for b in bh_list]
+        }
         chain["bearing_analyses"] = [
             ba for ba in bearing
             if any(bh_id in str(ba.get("分析对象", "")) for bh_id in
@@ -93,6 +112,7 @@ def cross_module_chain(project_id: str = "") -> dict[str, Any]:
         "chains": chains,
         "total_projects": len(chains),
         "modules_linked": 18,
+        "auxiliary_ledgers": ["split_handover", "sample_supply", "sample_usage"],
         "dataflow_description": "project_register → borehole_record → stratum_layer → soil_sample → lab_test → bearing_capacity → survey_report → quality_check → data_archive",
     }
 

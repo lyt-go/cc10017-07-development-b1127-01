@@ -11,7 +11,7 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/data/modules.ts              18个业务模块 + 1张分样交接单配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
@@ -53,8 +53,8 @@ npm run dev
 | 项目登记 | `project_register` | 勘察项目 | 项目编号、项目名称、工程地点 |
 | 钻孔记录 | `borehole_record` | 钻孔档案 | 钻孔编号、所属项目、钻孔深度 |
 | 地层划分 | `stratum_layer` | 地层记录 | 所属钻孔、层序编号、层底深度 |
-| 土样采集 | `soil_sample` | 土样档案 | 样品编号、取样钻孔、取样深度 |
-| 室内试验 | `lab_test` | 试验记录 | 试验编号、样品编号、试验项目 |
+| 土样采集 | `soil_sample` | 土样档案 | 样品编号、取样钻孔、取样深度、留样克数 |
+| 室内试验 | `lab_test` | 试验记录 | 试验编号、样品编号、试验项目、实际用量克数 |
 | 原位测试 | `in_situ_test` | 测试记录 | 测试编号、测试钻孔、测试类型 |
 | 岩样鉴定 | `rock_sample` | 岩样档案 | 岩样编号、取样钻孔、岩石名称 |
 | 水文观测 | `groundwater_obs` | 水文记录 | 钻孔编号、初见水位、稳定水位 |
@@ -68,6 +68,32 @@ npm run dev
 | 质量审查 | `quality_check` | 审查记录 | 审查对象、审查类型、审查标准 |
 | 仪器标定 | `equipment_calib` | 标定记录 | 仪器名称、仪器编号、标定日期 |
 | 数据归档 | `data_archive` | 归档档案 | 归档对象、归档类型、数据量 |
+
+## 分样交接单（留样克数台账）
+
+试验室不再逐次登记土样，而是按检测项目批量领用同一土样的留样：
+
+- 分样交接单以 `split_handover` 键登记，明细按检测项目记录申请克数；提交后立即接单，
+  返回「本轮可开做项目」与「待补样项目」。交接单放在辅助台账里，不改变概览/健康检查的 18 模块口径。
+- 接单只做预留，真正的扣减发生在室内试验「开始试验」：按本次实际用量扣减单内明细，
+  授权量不能超过同一样品当时的可用余额，且不能跨钻孔借扣。
+- 同一张交接单重复提交、同一份回执重复发送只生效一次，扣减幂等。
+- 补样登记（土样送检登记或交接单上的「补样」动作）保留原缺口克数与原交接单/明细线索；
+  补齐缺口后重新接单，再开始试验。
+- 留样克数未登记的历史样品，可用量与可用余额返回 `null`（未知，不能当 0 克）；
+  `查询原样品` 会列出没有克数记录的历史试验，可在土样送检登记补录。
+- 用样审计接口 `GET /api/sample-usage/audit` 核对每笔进入试验的克数都能对应到已允许的同孔留样。
+
+常用接口：
+
+```text
+POST /api/split_handover                      {values:{样品编号, 明细:[{试验项目,申请克数}]}}
+POST /api/split_handover/{id}/actions          接单 / 补样 / 完成交接
+GET  /api/split-handover/{单号}/status         本轮可开做项目、待补样项目、待办项目
+GET  /api/sample-stock/{样品编号}              可用量、已预留、可用余额、历史未记录试验
+POST /api/lab_test/{id}/actions                领用 / 开始试验（可带 实际用量克数、回执编号）
+POST /api/soil_sample/{id}/actions             送检登记 / 补样登记 / 查询原样品
+```
 
 ## 约定
 

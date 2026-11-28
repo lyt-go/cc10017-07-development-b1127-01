@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.cross_module import cross_module_chain, cross_module_summary
+from app.services import sample_stock, split_handover
 from app.routers import ROUTERS
 from app.store import store
 
@@ -47,6 +48,28 @@ def get_cross_module_chain(
 def get_cross_module_summary() -> dict[str, object]:
     """跨模块摘要：展示全部18个模块的数据完整性统计。"""
     return cross_module_summary()
+
+
+@app.get("/api/sample-stock/{sample_no}")
+def get_sample_stock(sample_no: str) -> dict[str, object]:
+    """按样品编号查询留样克数台账：可核对历史未记录试验，余量未知时不回填 0 克。"""
+    return sample_stock.sample_stock(sample_no)
+
+
+@app.get("/api/sample-usage/audit")
+def audit_sample_usage() -> dict[str, object]:
+    """用样台账审计：每笔进入试验的克数都能对应到已允许的同孔留样。"""
+    return sample_stock.audit_usages()
+
+
+@app.get("/api/split-handover/{form_no}/status")
+def get_handover_status(form_no: str) -> dict[str, object]:
+    """按交接单编号查询接单结果：本轮可开做项目与待补样项目。"""
+    entry = split_handover.find_by_form_no(form_no)
+    if entry is None:
+        return {"ok": False, "message": f"分样交接单 {form_no} 不存在"}
+    decorated = split_handover._decorate(entry)
+    return {"ok": True, "entry": decorated, **decorated}
 
 
 # 资源路由含 /api/{module}，必须放在 health / overview 之后注册，

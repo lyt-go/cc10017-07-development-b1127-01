@@ -14,15 +14,35 @@ class Store:
         self._tables: dict[str, list[dict[str, Any]]] = {
             name: [dict(row) for row in rows] for name, rows in SEED_ROWS.items()
         }
+        # 分样交接、补样流水等跨模块辅助台账。它们参与业务计算，但不作为
+        # 独立业务模块出现在概览/健康检查里，避免改变现有 18 个模块的口径。
+        self._aux_tables: dict[str, list[dict[str, Any]]] = {
+            "split_handover": [],
+            "sample_supply": [],
+            "sample_usage": [],
+        }
 
     def module_names(self) -> list[str]:
         return sorted(self._tables)
 
     def rows(self, module: str) -> list[dict[str, Any]]:
+        # 分样交接单是辅助台账，但对外仍可按模块名读取，方便跨模块核对。
+        if module in self._aux_tables:
+            return self._aux_tables[module]
         return self._tables.setdefault(module, [])
 
     def find(self, module: str, entry_id: int) -> dict[str, Any] | None:
         for row in self.rows(module):
+            if int(row.get("id", 0)) == entry_id:
+                return row
+        return None
+
+    def aux_rows(self, table: str) -> list[dict[str, Any]]:
+        """辅助台账：不进入 module_names()，仅供领域服务内部读写。"""
+        return self._aux_tables.setdefault(table, [])
+
+    def aux_find(self, table: str, entry_id: int) -> dict[str, Any] | None:
+        for row in self.aux_rows(table):
             if int(row.get("id", 0)) == entry_id:
                 return row
         return None

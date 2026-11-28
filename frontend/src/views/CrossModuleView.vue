@@ -139,6 +139,24 @@
         </table>
       </details>
 
+      <details class="detail-section" v-if="chain.split_handovers && chain.split_handovers.length">
+        <summary>分样交接单（{{ chain.split_handovers.length }}张）</summary>
+        <table class="mini-table">
+          <thead><tr><th>交接单编号</th><th>样品</th><th>本轮可开做</th><th>待补样</th><th>可用量</th><th>可用余额</th><th>状态</th></tr></thead>
+          <tbody>
+            <tr v-for="h in chain.split_handovers" :key="h.id">
+              <td>{{ h['交接单编号'] }}</td>
+              <td>{{ h['样品编号'] }}</td>
+              <td>{{ (h['本轮可开做项目'] || []).join('、') || '无' }}</td>
+              <td>{{ (h['待补样项目'] || []).join('、') || '无' }}</td>
+              <td>{{ grams(h['可用量']) }}</td>
+              <td>{{ grams(h['可用余额']) }}</td>
+              <td>{{ h.status }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </details>
+
       <!-- Bearing capacity -->
       <details class="detail-section" v-if="chain.bearing_analyses.length">
         <summary>承载力分析（{{ chain.bearing_analyses.length }}项）</summary>
@@ -251,6 +269,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { fetchJson } from '@/api/client'
+
+function grams(value: unknown) {
+  return value === null || value === undefined ? '未知' : String(value)
+}
 
 type ChainData = {
   chains: any[]

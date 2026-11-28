@@ -4,6 +4,8 @@ import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/
 
 export { moduleMeta }
 
+export type ActionValues = Record<string, unknown>
+
 export async function listEntries(
   key: string,
   filters: Record<string, string> = {},
@@ -16,7 +18,7 @@ export async function listEntries(
 
 export async function createEntry(
   key: string,
-  values: Record<string, string>,
+  values: Record<string, unknown>,
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}`, {
     method: 'POST',
@@ -29,10 +31,11 @@ export async function runAction(
   key: string,
   id: number,
   action: string,
+  values: ActionValues = {},
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}/${id}/actions`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action, ...values }),
   })
   return await response.json()
 }

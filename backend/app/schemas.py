@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Generic, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 T = TypeVar("T")
 
@@ -24,8 +24,23 @@ class ActionResult(BaseModel):
 class EntryPayload(BaseModel):
     values: dict[str, Any] = Field(default_factory=dict)
     remark: str | None = None
+    # 兼容直接把业务字段平铺在请求体里的调用方式。
+    model_config = ConfigDict(extra="allow")
+
+    def merged_values(self) -> dict[str, Any]:
+        merged = dict(self.values)
+        merged.update(self.model_extra or {})
+        return merged
 
 
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 动作也可能需要携带业务数值，例如送检登记时的留样克数、开始试验时的实际用量。
+    values: dict[str, Any] = Field(default_factory=dict)
+    model_config = ConfigDict(extra="allow")
+
+    def merged_values(self) -> dict[str, Any]:
+        merged = dict(self.values)
+        merged.update(self.model_extra or {})
+        return merged

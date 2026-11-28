@@ -20,6 +20,7 @@ from app.services.survey_report import SurveyReportService
 from app.services.quality_check import QualityCheckService
 from app.services.equipment_calib import EquipmentCalibService
 from app.services.data_archive import DataArchiveService
+from app.services.split_handover import SplitHandoverService
 
 SERVICES: dict[str, BaseModuleService] = {
     "project_register": ProjectRegisterService(),
@@ -40,7 +41,12 @@ SERVICES: dict[str, BaseModuleService] = {
     "quality_check": QualityCheckService(),
     "equipment_calib": EquipmentCalibService(),
     "data_archive": DataArchiveService(),
+    "split_handover": SplitHandoverService(),
 }
+
+# 别名：不同班组习惯的叫法都落到同一张分样交接单上。
+for _alias in ("handover", "sample_handover", "split_form"):
+    SERVICES[_alias] = SERVICES["split_handover"]
 
 
 def service_for(module: str) -> BaseModuleService | None:

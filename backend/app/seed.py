@@ -1,4 +1,4 @@
-"""示例数据：18个模块互相关联的真实勘察项目数据。
+"""示例数据：18个业务模块互相关联的真实勘察项目数据（分样交接单为辅助台账）。
 
 数据流链路：
   project_register → borehole_record → stratum_layer → soil_sample

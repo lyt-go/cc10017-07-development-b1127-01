@@ -14,6 +14,8 @@ class BaseModuleService:
     STATUS_ORDER: list[str] = []
     ACTION_RULES: dict[str, str] = {}
     NEGATIVE_ACTIONS: list[str] = []
+    # 写入时兼容现场常用的别名，统一落到模块的规范字段上。
+    FIELD_ALIASES: dict[str, tuple[str, ...]] = {}
 
     def list_entries(
         self,
@@ -43,7 +45,19 @@ class BaseModuleService:
     def get_entry(self, entry_id: int) -> dict[str, Any] | None:
         return store.find(self.MODULE, entry_id)
 
+    def _with_aliases(self, values: dict[str, Any]) -> dict[str, Any]:
+        normalized = dict(values)
+        for field, aliases in self.FIELD_ALIASES.items():
+            if str(normalized.get(field) or "").strip():
+                continue
+            for alias in aliases:
+                if str(normalized.get(alias) or "").strip():
+                    normalized[field] = normalized.get(alias)
+                    break
+        return normalized
+
     def create_entry(self, values: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
+        values = self._with_aliases(values)
         missing = [
             field for field in self.REQUIRED_FIELDS
             if not str(values.get(field) or "").strip()
@@ -59,7 +73,12 @@ class BaseModuleService:
         rows.append(entry)
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(
+        self,
+        entry_id: int,
+        action: str,
+        values: dict[str, Any] | None = None,
+    ) -> tuple[dict[str, Any] | None, str]:
         entry = store.find(self.MODULE, entry_id)
         if entry is None:
             return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
